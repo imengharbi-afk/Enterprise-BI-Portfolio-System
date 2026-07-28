@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>LEONI - Portfolio Management</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="container-index">
+<div class="header-section">
+<h2>📁 Portfolio Management System</h2>
+<a href="/new_portfolio_page" class="btn">&gt;&gt; New portfolio</a>
+</div>
+<div class="table-header">
+<div class="col-id">Portfolio ID &amp; Name</div>
+<div class="col-manager">Manager</div>
+</div>
+{% for p in portfolios %}
+<div class="portfolio-row">
+<div class="portfolio-row-top" onclick="window.location.href='/portfolio/{{ p[0] }}'">
+<div class="col-id">
+<span class="arrow-green">▶</span>
+<a href="/portfolio/{{ p[0] }}" onclick="event.stopPropagation()">
+{{ "%06d"|format(p[0]) }} &nbsp;&nbsp; {{ p[1] if p[1] else '-No Name-' }}
+</a>
+</div>
+<div class="col-manager">{{ p[2] if p[2] else '—' }}</div>
+<div class="col-actions">
+<span class="btn" title="Lock">🔒</span>
+<span class="btn" title="Refresh">🔄</span>
+</div>
+</div>
+<div class="portfolio-thumb">
+<img src="" id="thumb-{{ p[0] }}" alt="">
+<div class="portfolio-thumb-text" id="thumb-text-{{ p[0] }}"><span>🟢</span> Portfolio</div>
+</div>
+</div>
+{% else %}
+<div class="no-portfolio">No portfolios found.</div>
+{% endfor %}
+</div>
+<script>
+{{ portfolios | map(attribute=0) | list | tojson }}.forEach(function(pid) {
+var saved = localStorage.getItem('logo_' + pid);
+if (saved) {
+var img = document.getElementById('thumb-' + pid);
+var txt = document.getElementById('thumb-text-' + pid);
+img.src = saved; img.style.display = 'block';
+txt.style.display = 'none';
+}
+});
+</script>
+</body>
+</html>

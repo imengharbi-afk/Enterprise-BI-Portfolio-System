@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>New Portfolio - LEONI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="port-header">
+        <div class="port-header-title">
+            <span class="text-muted">[ NEW ]</span>
+            <span class="text-blue">Create New Project Portfolio</span>
+        </div>
+        <a href="/" class="btn">&nbsp;Cancel</a>
+    </div>
+
+    <div class="port-form-wrap">
+        <form action="/add_portfolio" method="POST">
+            
+            <div class="port-section-title">&nbsp;Project Information</div>
+            <div class="grid-form">
+                <div class="form-item">
+                    <label>Project Name</label>
+                    <input type="text" name="project_name" required>
+                </div>
+                <div class="form-item">
+                    <label>Confidentiality Of Project</label>
+                    <select name="confidentiality">
+                        <option>Internal</option>
+                        <option>Public</option>
+                    </select>
+                </div>
+                <div class="form-item">
+                    <label>Project Class</label>
+                    <select name="project_class">
+                        <option>Customer Project</option>
+                    </select>
+                </div>
+                <div class="form-item">
+                    <label>Confidentiality Of Data</label>
+                    <select name="confidentiality_data">
+                        <option>Internal</option>
+                    </select>
+                </div>
+                <div class="form-item">
+                    <label>Project Type</label>
+                    <select name="project_type">
+                        <option>Wiring Harness</option>
+                    </select>
+                </div>
+                <div class="form-item">
+                    <label>Project Complexity</label>
+                    <select name="project_complexity">
+                        <option>A</option>
+                        <option>B</option>
+                    </select>
+                </div>
+                <div class="form-item">
+                    <label>Account Name (Cost Center)</label>
+                    <select name="account_name">
+                        <option>Volvo</option>
+                        <option>BMW</option>
+                        <option>Mercedes</option>
+                    </select>
+                </div>
+                <div class="form-item">
+                    <label>Project Owner</label>
+                    <input type="text" name="project_owner" value="Xavier Paurise">
+                </div>
+                <div class="form-item form-item-span2">
+                    <label>Program / Project Manager</label>
+                    <input type="text" name="project_manager" placeholder="e.g. Romain Mauvoisin">
+                </div>
+            </div>
+
+            <div class="port-section-title">&nbsp;Nomination BP KPIs</div>
+            <div class="grid-form">
+                <div class="form-item">
+                    <label>Customer Start of production</label>
+                    <input type="text" name="customer_sop" value="07.09.20">
+                </div>
+                <div class="form-item">
+                    <label>Last Customer End of production</label>
+                    <input type="text" name="customer_eop" value="30.04.27">
+                </div>
+                <div class="form-item">
+                    <label>Sales over Lifetime</label>
+                    <input type="text" name="sales_lifetime" value="564.638.000 K€">
+                </div>
+                <div class="form-item">
+                    <label>CAPEX</label>
+                    <input type="text" name="capex" value="17.382.000 K€">
+                </div>
+                <div class="form-item">
+                    <label>ROCE [%]</label>
+                    <input type="text" name="roce" value="20.70 %">
+                </div>
+                <div class="form-item">
+                    <label>EBIT</label>
+                    <input type="text" name="ebit" value="43.738.000 K€">
+                </div>
+                <div class="form-item">
+                    <label>ROS [%]</label>
+                    <input type="text" name="ros" value="7.70 %">
+                </div>
+                <div class="form-item">
+                    <label>Due date for Nomination</label>
+                    <input type="text" name="due_date" value="01.01.19">
+                </div>
+                <div class="form-item">
+                    <label>Payback Period (years)</label>
+                    <input type="text" name="payback" value="7">
+                </div>
+                <div class="form-item">
+                    <label>CAPEX / Sales [%]</label>
+                    <input type="text" name="capex_sales" value="31.00 %">
+                </div>
+                <div class="form-item form-item-span2">
+                    <label>Customer Plants</label>
+                    <input type="text" name="customer_plants" value="Volvo Ghent ; Volvo Torslanda">
+                </div>
+                <div class="form-item form-item-span2">
+                    <label>Carlines</label>
+                    <input type="text" name="carlines" value="XC40 BEV ; C40 BEV">
+                </div>
+            </div>
+
+            <div class="port-assign-bar">
+                <span class="port-assign-title">&nbsp;Assign Planning Object(s)</span>
+                <button type="button" class="btn" onclick="addRow()">[+] Add Custom Task Row</button>
+            </div>
+            
+            <p class="port-helper-text">Select available unassigned objects or add new ones:</p>
+            
+            <table class="tbl" id="obj-table">
+                <thead>
+                    <tr>
+                        <th class="th-sel">Select</th>
+                        <th class="th-code">Object Code</th>
+                        <th>Object Title</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if available_projects %}
+                        {% for p in available_projects %}
+                            <tr>
+                                <td class="td-center">
+                                    <input type="checkbox" name="selected_projects" value="{{ p[0] }}">
+                                </td>
+                                <td>{{ "%04d"|format(p[0]) }}</td>
+                                <td class="td-dark-bold">{{ p[1] }}</td>
+                            </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr id="no-row">
+                            <td colspan="3" class="td-empty-italic">Buffer empty. No unassigned objects found.</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+
+            <div class="port-foot">
+                <div class="port-foot-left">
+                    <span class="port-status-lbl">Initial Status</span>
+                    <select name="status" class="port-status-sel">
+                        <option value="Active">Active</option>
+                        <option value="Inactive">Inactive</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-blue">&nbsp;Save Portfolio</button>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        function addRow(){
+            var nr = document.getElementById('no-row');
+            if(nr) nr.remove();
+            
+            var name = prompt('Enter project name:', 'New Project');
+            if(!name) return;
+            
+            var id = Math.floor(1000 + Math.random() * 9000);
+            var tb = document.getElementById('obj-table').getElementsByTagName('tbody')[0];
+            var row = tb.insertRow();
+            
+            row.innerHTML = '<td class="td-center"><input type="checkbox" name="custom_tasks" value="'+name+'" checked></td><td>'+id+' <span class="new-badge">(New)</span></td><td class="td-dark-bold">'+name+'</td>';
+        }
+    </script>
+</body>
+</html>

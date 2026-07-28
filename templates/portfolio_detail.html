@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>LEONI Portfolio</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+{% set mgr = portfolio[2] if portfolio[2] else '' %}
+{% set gates_dict = {} %}
+{% for g in gates %}{% set _ = gates_dict.update({g[0]: g}) %}{% endfor %}
+
+<div class="top-header">
+<div>
+<span class="port-id">{{ "%08d"|format(portfolio[0]) }}-01</span>
+<span class="port-name">{{ portfolio[1] if portfolio[1] else '-Please enter a name-' }}</span>
+</div>
+<a href="/" class="close-link">[✖ Close portfolio]</a>
+</div>
+
+<div class="tabs-bar">
+<button class="tab-btn" onclick="openTab(event,'dashboard')">Dashboard</button>
+<button class="tab-btn" onclick="openTab(event,'core-data')">Portfolio Core Data</button>
+<button class="tab-btn" onclick="openTab(event,'planning')">Planning Objects</button>
+<button class="tab-btn" onclick="openTab(event,'budget')">Budget</button>
+<button class="tab-btn" onclick="openTab(event,'qgates')">Quality Gates</button>
+<button class="tab-btn" onclick="openTab(event,'status')">Status</button>
+</div>
+
+<div id="dashboard" class="tab-content">
+<div class="db-head">
+<span class="db-title">📊 Portfolio Dashboard</span>
+<span class="db-subtitle">{{ portfolio[1] if portfolio[1] else '' }}</span>
+<button class="btn" onclick="calcKPIs()">🔄 Refresh</button>
+<a href="{{ url_for('export_powerbi', pid=portfolio[0]) }}" class="db-pbi">📥 Export → Power BI</a>
+</div>
+<div class="db-cards">
+<div class="db-card db-card-blue"><div class="db-card-icon">📁</div><div class="db-card-val" id="kpi-total">{{ projects|length }}</div><div class="db-card-lbl">Total Projects</div></div>
+<div class="db-card db-card-green"><div class="db-card-icon">✅</div><div class="db-card-val" id="kpi-done">0</div><div class="db-card-lbl">Gates Completed</div></div>
+<div class="db-card db-card-red"><div class="db-card-icon">⚠️</div><div class="db-card-val" id="kpi-late">0</div><div class="db-card-lbl">Gates Delayed</div></div>
+<div class="db-card db-card-orange"><div class="db-card-icon">📅</div><div class="db-card-val" id="kpi-pend">0</div><div class="db-card-lbl">Gates Pending</div></div>
+</div>
+<div class="db-group">▶ BMW Group</div>
+<div class="tbl-scroll">
+<table class="tbl">
+<thead>
+<tr class="tr-head-blue">
+<th></th><th>Project ID</th><th>Project Name</th><th>Customer</th><th>Project Manager</th>
+<th>Phase</th><th>Locations</th><th>Plant Codes</th><th>Start</th><th>End</th>
+<th>Budget</th><th>KPI %</th><th>Status</th>
+</tr>
+</thead>
+<tbody>
+{% for p in projects %}
+{% set kv = p[3]|replace('%','')|trim|float if p[3] else 0.0 %}
+<tr onclick="goToGates('{{ p[0] }}')">
+<td class="td-center">{% if kv==100 %}🟢{% elif kv>=70 %}🟡{% else %}🔴{% endif %}</td>
+<td class="td-blue-bold">{{ "%010d"|format(p[0]) }}-01</td>
+<td class="td-dark-bold">{{ p[1] }}</td>
+<td>{{ p[4] or '—' }}</td><td>{{ p[5] or '—' }}</td><td>{{ p[8] or '—' }}</td>
+<td>{{ p[9] or '—' }}</td><td>{{ p[10] or '—' }}</td><td>{{ p[6] or '—' }}</td>
+<td>{{ p[7] or '—' }}</td>
+<td>{{ '{:,.0f}'.format(p[2]) if p[2] else '0' }} K€</td>
+<td>{{ p[3] or '0 %' }}</td>
+<td class="td-center">{% if kv==100 %}🟢{% elif kv>=70 %}🟡{% else %}🔴{% endif %}</td>
+</tr>
+{% else %}
+<tr><td colspan="13" class="td-empty">No projects assigned.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+</div>
+
+<div id="core-data" class="tab-content core-wrap">
+<div class="core-top">
+<span class="core-top-id">{{ "%06d"|format(portfolio[0]) }}</span>
+<span class="core-top-name">{{ portfolio[1] if portfolio[1] else '-Please enter a name-' }}</span>
+<form action="{{ url_for('delete_portfolio', pid=portfolio[0]) }}" method="POST" onsubmit="return confirm('Delete?')">
+<button type="submit" class="btn btn-red">✕ Delete portfolio</button>
+</form>
+</div>
+<form action="{{ url_for('update_portfolio', pid=portfolio[0]) }}" method="POST">
+<div class="core-layout">
+<div class="core-fields">
+<div class="core-row">
+<div class="core-field">
+<label class="core-label">Portfolio manager</label>
+<input type="text" name="portfolio_manager" id="inp-manager" value="{{ mgr }}" class="core-input" readonly>
+</div>
+<div class="core-field">
+<label class="core-label core-label-right">Portfolio name</label>
+<input type="text" name="portfolio_name" id="inp-name" value="{{ portfolio[1] if portfolio[1] else '' }}" class="core-input" readonly>
+</div>
+</div>
+<div class="core-row">
+<div class="core-field core-field-half">
+<label class="core-label">Cost center</label>
+<select class="core-select" disabled><option>Select...</option></select>
+</div>
+</div>
+<div class="core-field core-field-desc">
+<label class="core-label core-label-top">Description</label>
+<textarea class="core-textarea" disabled></textarea>
+</div>
+<div class="core-actions">
+<button type="button" class="btn" id="edit-btn" onclick="toggleEdit()">✏️ Edit Data</button>
+<button type="submit" class="btn btn-green hidden" id="save-btn">💾 Save Changes</button>
+</div>
+</div>
+<div class="core-sidebar">
+<div class="logo-box" onclick="document.getElementById('logo-input').click()">
+<img id="logo-img" class="logo-img" src="" alt="">
+<span class="logo-text" id="logo-txt">P Portfolio<br><small>(Click to change)</small></span>
+<input type="file" id="logo-input" class="logo-input" accept="image/*" onchange="previewLogo(this)">
+</div>
+<div class="flex-gap4">
+<button type="button" class="btn" onclick="resetLogo(event)">🔄</button>
+<button type="button" class="btn">🔗</button>
+</div>
+</div>
+</div>
+</form>
+<div class="section-title">👥 Stakeholder <button class="btn">🔗</button></div>
+<div class="section-title">🏳️ Quality Gates</div>
+<div class="core-qg-row">
+<div class="core-field"><label class="core-label">Active template</label><select class="core-select" disabled><option></option></select></div>
+<div class="core-field"><label class="core-label">Copy automat.</label><input type="checkbox" disabled></div>
+</div>
+</div>
+
+<div id="planning" class="tab-content plan-wrap">
+<div class="sub-tabs-bar">
+<div class="sub-btn" onclick="openSub(event,'sub-overview')">Project Overview</div>
+<div class="sub-btn" onclick="openSub(event,'sub-order')">Project Order</div>
+<div class="sub-btn active" onclick="openSub(event,'sub-gantt')">☰ Gantt Base</div>
+<div class="sub-btn" onclick="openSub(event,'sub-status')">Status</div>
+<div class="sub-btn" onclick="openSub(event,'sub-further')">Further..</div>
+</div>
+<div class="plan-bar">
+<span class="groupby-label">Group by: <select class="groupby-select"><option>Type</option></select></span>
+<button class="btn" onclick="openModal()">🔗 Assign planning object(s)</button>
+</div>
+<div id="sub-overview" class="sub-content"><p class="info-text">[Project Overview]</p></div>
+<div id="sub-order" class="sub-content"><p class="info-text">[Project Order]</p></div>
+<div id="sub-gantt" class="sub-content">
+<div class="gantt-head">
+<span class="gantt-head-id">{{ "%08d"|format(portfolio[0]) }}...</span>
+<span class="gantt-head-name">{{ portfolio[1] if portfolio[1] else 'Portfolio' }}</span>
+</div>
+<div class="gantt-icons">
+<span class="gantt-icon" title="Add">➕</span>
+<span class="gantt-icon" title="Settings">⚙️</span>
+<span class="gantt-icon" title="Select">👆</span>
+</div>
+<table class="tbl">
+<thead>
+<tr class="tr-head-gray">
+<th class="th-task">Task</th>
+<th>▲ Task name</th>
+<th class="th-date">Calc. start</th>
+<th class="th-date">Calc. end</th>
+<th class="th-check">Milestone</th>
+<th class="th-check">Customer</th>
+<th class="th-check">Planning</th>
+<th class="th-check">Do not Delete</th>
+</tr>
+</thead>
+<tbody>
+{% for p in projects %}
+<tr>
+<td class="td-center td-muted-bold">&gt; {{ loop.index }}</td>
+<td class="td-dark-bold td-pl10">{{ p[1] }}</td>
+<td>{{ p[6] or '—' }}</td>
+<td>{{ p[7] or '—' }}</td>
+<td class="td-center"><input type="checkbox" disabled></td>
+<td class="td-center"><input type="checkbox" checked disabled></td>
+<td class="td-center"><input type="checkbox" checked disabled></td>
+<td class="td-center"><input type="checkbox" disabled></td>
+</tr>
+{% else %}
+<tr><td colspan="8" class="td-empty-italic">No planning objects assigned.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+<div id="sub-status" class="sub-content"><p class="info-text">[Status]</p></div>
+<div id="sub-further" class="sub-content"><p class="info-text">[Further]</p></div>
+</div>
+
+<div id="budget" class="tab-content">
+<p class="info-text">Budget section.</p>
+</div>
+
+<div id="qgates" class="tab-content qg-wrap">
+<div class="qg-toolbar">
+<span class="qg-groupby-lbl">Group by</span>
+<select class="qg-groupby-sel"><option>Type</option></select>
+<button class="btn">🔄</button>
+</div>
+<div class="qg-section">🏳️ Planning Object(s) with Quality Gates <span class="qg-count">{{ projects|length }} Project(s)</span></div>
+{% set gate_list = [('Gate Review G40','G40'),('Gate Review G50','G50'),('Gate Review G60','G60'),('Gate Review G65','G65'),('Gate Review G70','G70')] %}
+{% set req_map = {'Gate Review G40':'15.09.26','Gate Review G50':'28.12.22','Gate Review G60':'07.09.23','Gate Review G65':'28.09.23','Gate Review G70':'30.11.23'} %}
+{% for p in projects %}
+<div class="qg-block" id="qg-block-{{ p[0] }}">
+<div class="qg-block-head" onclick="toggleBlock('{{ p[0] }}')">
+<span id="qg-tog-{{ p[0] }}" class="qg-toggle">▼</span>
+<span class="qg-block-id">{{ "%010d"|format(p[0]) }}-01</span>
+<span class="qg-block-name">{{ p[1] }}</span>
+<span class="qg-block-manager">{{ p[5] or mgr or '' }}</span>
+<div class="qg-block-actions" onclick="event.stopPropagation()">
+<button class="btn btn-red btn-sm" onclick="removeProj({{ p[0] }})">✕</button>
+<button class="btn btn-sm">📅</button>
+</div>
+</div>
+<div id="qg-body-{{ p[0] }}" class="qg-body">
+<table class="tbl">
+<thead>
+<tr class="tr-head-gray">
+<th>Quality gate</th><th>Name</th>
+<th class="th-req">Requested</th>
+<th class="th-comp">Completed on</th>
+<th class="th-pct">Completed</th>
+<th class="th-comp">Follow-up</th>
+<th class="th-req">Released on</th>
+<th class="th-req">Released by</th>
+<th class="th-rel">Release</th>
+<th class="th-dev">Deviation</th>
+</tr>
+</thead>
+<tbody>
+{% for gkey, gid in gate_list %}
+{% set gd = gates_dict.get(gkey) %}
+<tr>
+<td>{{ gkey }}</td>
+<td>{{ gkey }}</td>
+<td class="td-center">
+<span class="qg-date-badge qg-red" id="req_{{ p[0] }}_{{ gid }}">{{ gd[1] if gd and gd[1] else req_map.get(gkey,'—') }}</span>
+</td>
+<td>
+<div class="flex-gap3">
+<input type="text" class="qg-date-input" id="date_{{ p[0] }}_{{ gid }}" value="{{ gd[2] if gd and gd[2] else '' }}" placeholder="dd.mm.yy" oninput="saveDate(this,'{{ p[0] }}','{{ gid }}');calcDev('{{ p[0] }}','{{ gid }}')">
+<span class="icon-cal">📅</span>
+</div>
+</td>
+<td class="td-center td-muted">{{ gd[3] if gd and gd[3] else '0 %' }}</td>
+<td>
+<div class="flex-gap3">
+<input type="text" class="qg-date-input" value="{{ gd[4] if gd and gd[4] else '' }}" placeholder="dd.mm.yy">
+<span class="icon-cal">📅</span>
+</div>
+</td>
+<td class="td-center">{{ gd[5] if gd and gd[5] else '' }}</td>
+<td class="td-center">{{ gd[6] if gd and gd[6] else '' }}</td>
+<td>
+<div class="qg-release">
+<input type="checkbox" class="chk" id="rs_{{ p[0] }}_{{ gid }}" {% if gd and gd[7]==1 %}checked{% endif %} onchange="saveChk(this,'{{ p[0] }}','{{ gid }}')">
+<button class="qg-lock" id="lock_{{ p[0] }}_{{ gid }}" onclick="toggleLock('{{ p[0] }}','{{ gid }}')">🔓</button>
+</div>
+</td>
+<td class="dev-gray" id="dev_{{ p[0] }}_{{ gid }}">—</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+</div>
+{% endfor %}
+<div class="qg-section qg-section-mt">🏳️ Planning Object(s) without Quality Gates</div>
+<div class="qg-empty-box">No planning objects without quality gates.</div>
+</div>
+<div id="status" class="tab-content status-wrap">
+<div class="status-top">
+<div class="status-left">
+<span class="status-title">📋 Current Status</span>
+<div class="status-phase-row">
+<span class="status-phase-lbl">Project Phase</span>
+<select class="status-trend status-phase-sel" id="status-phase" onchange="saveField('status-phase')">
+<option value="">— Select Phase —</option>
+<option value="Initiation">Initiation</option>
+<option value="Planning">Planning</option>
+<option value="Controlling">Controlling</option>
+<option value="Execution">Execution</option>
+<option value="Closing">Closing</option>
+</select>
+</div>
+</div>
+<div class="status-right">
+<button class="btn" onclick="saveBaseline()">📌 Save Baseline</button>
+<button class="btn btn-blue" onclick="saveStatus()">💾 Save Status</button>
+</div>
+</div>
+<table class="tbl tbl-mb">
+<thead>
+<tr class="tr-head-blue">
+<th class="th-domain">Domain</th>
+<th class="th-status">Status</th>
+<th class="th-resp">Responsible</th>
+<th>Comment / Report</th>
+<th class="th-resp">Responsible 2</th>
+<th class="th-status">Status 2</th>
+<th class="th-trend">Trend</th>
+</tr>
+</thead>
+<tbody>
+{% for d in ['Qualité','Sales','DD','Logistics','IT','','',''] %}
+<tr>
+<td><input type="text" class="status-domain" id="dom_{{ loop.index0 }}" value="{{ d }}" placeholder="Domain..." oninput="saveField('dom_{{ loop.index0 }}')"></td>
+<td class="td-center">
+<select class="status-dot" id="dot_{{ loop.index0 }}" onchange="saveField('dot_{{ loop.index0 }}')">
+<option value="">—</option><option value="g">🟢</option><option value="y">🟡</option><option value="r">🔴</option>
+</select>
+</td>
+<td><input type="text" class="status-input" id="r1_{{ loop.index0 }}" placeholder="Responsible..." oninput="saveField('r1_{{ loop.index0 }}')"></td>
+<td><textarea class="status-comment" id="cmt_{{ loop.index0 }}" placeholder="Comment..." oninput="saveField('cmt_{{ loop.index0 }}')"></textarea></td>
+<td><input type="text" class="status-input" id="r2_{{ loop.index0 }}" placeholder="Responsible 2..." oninput="saveField('r2_{{ loop.index0 }}')"></td>
+<td class="td-center">
+<select class="status-dot" id="dot2_{{ loop.index0 }}" onchange="saveField('dot2_{{ loop.index0 }}')">
+<option value="">—</option><option value="g">🟢</option><option value="y">🟡</option><option value="r">🔴</option>
+</select>
+</td>
+<td>
+<select class="status-trend" id="trend_{{ loop.index0 }}" onchange="saveField('trend_{{ loop.index0 }}')">
+<option value="">—</option><option value="up">📈 Improving</option><option value="stable">➡️ Stable</option><option value="down">📉 Declining</option>
+</select>
+</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+<div class="esc-bar">
+<label class="esc-label">
+<input type="checkbox" id="esc-chk" onchange="toggleEsc(this)">
+<strong>Escalation of the project needed ?</strong>
+</label>
+<div id="esc-info" class="esc-info hidden">
+<span class="esc-warning">⚠️ Escalation marked</span>
+<input type="text" id="esc-email" class="esc-input" value="leeonii2026@gmail.com" placeholder="To: email@leoni.com">
+<button class="esc-btn" onclick="sendEsc()">📧 Send Email</button>
+</div>
+</div>
+</div>
+
+<div id="modal" class="modal">
+<div class="modal-box">
+<div class="modal-head">
+<span class="modal-title">Assign Planning Objects to the Portfolio</span>
+<button class="btn" onclick="closeModal()">✕</button>
+</div>
+<form action="{{ url_for('assign_projects', pid=portfolio[0]) }}" method="POST">
+<div class="modal-assign-bar">
+<button type="submit" class="btn btn-blue">🔗 Assign selected objects</button>
+</div>
+<div class="modal-body">
+<div class="modal-section">▼ Planning objects without portfolio assignment</div>
+<div class="modal-sub">▼ Program(s)</div>
+<table class="modal-tbl">
+<thead><tr><th class="th-sel">Select</th><th class="th-mid">ID</th><th>Name</th><th class="th-lg">Obj. contribution</th><th class="th-md">Risk value</th><th class="th-sm">NPV</th><th class="th-lg">Prob. gross profit</th><th class="th-lg">Probable damage</th></tr></thead>
+<tbody>
+<tr>
+<td class="td-center"><input type="checkbox" class="chk" name="selected_programs" value="0"></td>
+<td class="modal-obj-id">{{ "%06d"|format(portfolio[0]) }}</td>
+<td>{{ portfolio[1] if portfolio[1] else '-Please enter a name-' }}</td>
+<td class="td-right">0 %</td><td class="td-right">0 %</td><td></td><td></td><td></td>
+</tr>
+</tbody>
+</table>
+<div class="modal-sub">▼ Project(s)</div>
+<table class="modal-tbl">
+<thead><tr><th class="th-sel">Select</th><th class="th-mid">ID</th><th>Name</th><th class="th-lg">Obj. contribution</th><th class="th-md">Risk value</th><th class="th-sm">NPV</th><th class="th-lg">Prob. gross profit</th><th class="th-lg">Probable damage</th></tr></thead>
+<tbody>
+{% for p in available_projects %}
+<tr>
+<td class="td-center"><input type="checkbox" class="chk" name="selected_projects" value="{{ p[0] }}"></td>
+<td class="modal-obj-id">{{ "%010d"|format(p[0]) }}-01</td>
+<td>{{ p[1] }}</td>
+<td class="td-right">0 %</td><td class="td-right">0 %</td><td></td><td></td><td></td>
+</tr>
+{% else %}
+<tr><td colspan="8" class="td-empty-italic">No unassigned projects.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+<div class="modal-foot">
+<button type="button" class="btn" onclick="closeModal()">Cancel</button>
+<button type="submit" class="btn btn-blue">Assign selected objects</button>
+</div>
+</form>
+</div>
+</div>
+
+<script>
+var PFX='st_{{ portfolio[0] }}_';
+var PID={{ portfolio[0] }};
+var PROJS={{ projects|tojson|safe }};
+var GATES=['G40','G50','G60','G65','G70'];
+var REQ={G40:'15.09.26',G50:'28.12.22',G60:'07.09.23',G65:'28.09.23',G70:'30.11.23'};
+function openTab(e,id){document.querySelectorAll('.tab-content').forEach(function(t){t.style.display='none';});document.querySelectorAll('.tab-btn').forEach(function(b){b.classList.remove('active');});document.getElementById(id).style.display='block';if(e)e.currentTarget.classList.add('active');window.location.hash=id;if(id==='dashboard')calcKPIs();}
+function openSub(e,id){document.querySelectorAll('.sub-content').forEach(function(s){s.style.display='none';});document.querySelectorAll('.sub-btn').forEach(function(b){b.classList.remove('active');});document.getElementById(id).style.display='block';if(e)e.currentTarget.classList.add('active');}
+function parseDate(s){if(!s||!s.trim())return null;var p=s.trim().split('.');if(p.length!==3)return null;var y=parseInt(p[2]);if(y<100)y+=2000;return new Date(y,parseInt(p[1])-1,parseInt(p[0]));}
+function calcKPIs(){var done=0,late=0,pend=0;var reqDates={G40:parseDate(REQ.G40),G50:parseDate(REQ.G50),G60:parseDate(REQ.G60),G65:parseDate(REQ.G65),G70:parseDate(REQ.G70)};PROJS.forEach(function(p){GATES.forEach(function(g){var v=localStorage.getItem('qg_'+p[0]+'_'+g);if(!v||!v.trim()){pend++;}else{var d=parseDate(v);if(!d){pend++;return;}var diff=Math.round((d-reqDates[g])/86400000);if(diff<=0)done++;else late++;}});});document.getElementById('kpi-total').textContent=PROJS.length;document.getElementById('kpi-done').textContent=done;document.getElementById('kpi-late').textContent=late;document.getElementById('kpi-pend').textContent=pend;}
+function goToGates(id){openTab(null,'qgates');document.querySelectorAll('.tab-btn').forEach(function(b){if(b.onclick&&b.onclick.toString().includes('qgates'))b.classList.add('active');});setTimeout(function(){var el=document.getElementById('qg-block-'+id);if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('highlight');setTimeout(function(){el.classList.remove('highlight');},2000);}},100);}
+function toggleBlock(id){var body=document.getElementById('qg-body-'+id);var tog=document.getElementById('qg-tog-'+id);if(body.style.display==='none'){body.style.display='';tog.textContent='▼';}else{body.style.display='none';tog.textContent='▶';}}
+function saveDate(inp,pid,gate){localStorage.setItem('qg_'+pid+'_'+gate,inp.value);fetch('/save_gate/'+PID,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({gate_name:'Gate Review '+gate,completed_on:inp.value,is_released:document.getElementById('rs_'+pid+'_'+gate)?document.getElementById('rs_'+pid+'_'+gate).checked?1:0:0})});}
+function calcDev(pid,gate){var req=parseDate(document.getElementById('req_'+pid+'_'+gate).textContent.trim());var comp=parseDate(document.getElementById('date_'+pid+'_'+gate).value.trim());var cell=document.getElementById('dev_'+pid+'_'+gate);if(!comp){cell.textContent='—';cell.className='dev-gray';return;}if(!req)return;var d=Math.round((comp-req)/86400000);if(d===0){cell.textContent='0 D';cell.className='dev-green';}else if(d>0){cell.textContent='+'+d+' D';cell.className='dev-red';}else{cell.textContent=d+' D';cell.className='dev-green';}}
+function saveChk(cb,pid,gate){if(localStorage.getItem('lock_'+cb.id)==='1'){cb.checked=localStorage.getItem('rs_'+cb.id)==='1';return;}localStorage.setItem('rs_'+cb.id,cb.checked?'1':'0');fetch('/save_gate/'+PID,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({gate_name:'Gate Review '+gate,completed_on:document.getElementById('date_'+pid+'_'+gate)?document.getElementById('date_'+pid+'_'+gate).value:'',is_released:cb.checked?1:0})});}
+function toggleLock(pid,gate){var cbId='rs_'+pid+'_'+gate,btnId='lock_'+pid+'_'+gate;var cb=document.getElementById(cbId),btn=document.getElementById(btnId);if(!cb||!btn)return;if(localStorage.getItem('lock_'+cbId)==='1'){cb.disabled=false;btn.textContent='🔓';btn.classList.remove('locked');localStorage.setItem('lock_'+cbId,'0');}else{localStorage.setItem('rs_'+cbId,cb.checked?'1':'0');cb.disabled=true;btn.textContent='🔒';btn.classList.add('locked');localStorage.setItem('lock_'+cbId,'1');}}
+function previewLogo(inp){if(!inp.files||!inp.files[0])return;var r=new FileReader();r.onload=function(e){var img=document.getElementById('logo-img'),txt=document.getElementById('logo-txt');img.src=e.target.result;img.style.display='block';txt.style.display='none';localStorage.setItem('logo_'+PID,e.target.result);};r.readAsDataURL(inp.files[0]);}
+function resetLogo(e){e.stopPropagation();var img=document.getElementById('logo-img'),txt=document.getElementById('logo-txt');img.src='';img.style.display='none';txt.style.display='block';localStorage.removeItem('logo_'+PID);}
+function toggleEdit(){var ni=document.getElementById('inp-name'),mi=document.getElementById('inp-manager');var eb=document.getElementById('edit-btn'),sb=document.getElementById('save-btn');if(ni.hasAttribute('readonly')){ni.removeAttribute('readonly');mi.removeAttribute('readonly');ni.style.border='2px solid #003366';ni.style.background='#fff';mi.style.border='2px solid #003366';mi.style.background='#fff';eb.textContent='Cancel ✕';eb.style.color='red';sb.style.display='inline-block';}else{ni.setAttribute('readonly','');mi.setAttribute('readonly','');ni.style.border='1px solid #a3b8cc';ni.style.background='#f8fafc';mi.style.border='1px solid #a3b8cc';mi.style.background='#f8fafc';eb.textContent='✏️ Edit Data';eb.style.color='';sb.style.display='none';}}
+function saveField(id){var el=document.getElementById(id);if(el)localStorage.setItem(PFX+id,el.value);}
+function restoreFields(){var ids=['status-phase','esc-email'];for(var i=0;i<8;i++){ids.push('dom_'+i,'dot_'+i,'dot2_'+i,'r1_'+i,'r2_'+i,'cmt_'+i,'trend_'+i);}ids.forEach(function(id){var el=document.getElementById(id);if(!el)return;var v=localStorage.getItem(PFX+id);if(v!==null)el.value=v;});if(localStorage.getItem(PFX+'esc')==='1'){var cb=document.getElementById('esc-chk');if(cb){cb.checked=true;document.getElementById('esc-info').style.display='flex';}}}
+function saveStatus(){var ids=['status-phase'];for(var i=0;i<8;i++){ids.push('dom_'+i,'dot_'+i,'dot2_'+i,'r1_'+i,'r2_'+i,'cmt_'+i,'trend_'+i);}ids.forEach(function(id){saveField(id);});localStorage.setItem(PFX+'esc',document.getElementById('esc-chk').checked?'1':'0');alert('✅ Status saved!');}
+function saveBaseline(){localStorage.setItem(PFX+'baseline',new Date().toLocaleDateString('fr-FR'));alert('📌 Baseline saved: '+localStorage.getItem(PFX+'baseline'));}
+function toggleEsc(cb){document.getElementById('esc-info').style.display=cb.checked?'flex':'none';localStorage.setItem(PFX+'esc',cb.checked?'1':'0');}
+function sendEsc(){var email=document.getElementById('esc-email').value;if(!email){alert('Enter email!');return;}var fd=new FormData();fd.append('to_email',email);fd.append('project_name','{{ portfolio[1] }}');fd.append('project_id','{{ "%08d"|format(portfolio[0]) }}');fetch('/send_escalation/{{ portfolio[0] }}',{method:'POST',body:fd}).then(function(r){return r.json();}).then(function(d){alert(d.status==='ok'?'✅ Email sent!':'❌ Error: '+d.message);});}
+function removeProj(id){if(!confirm('Remove from portfolio?'))return;fetch('/remove_project/'+PID,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id_project:id})}).then(function(){location.reload();});}
+function openModal(){document.getElementById('modal').style.display='block';}
+function closeModal(){document.getElementById('modal').style.display='none';}
+function restoreQG(){PROJS.forEach(function(p){GATES.forEach(function(g){var v=localStorage.getItem('qg_'+p[0]+'_'+g);if(v){var inp=document.getElementById('date_'+p[0]+'_'+g);if(inp){inp.value=v;calcDev(p[0],g);}}if(localStorage.getItem('lock_rs_'+p[0]+'_'+g)==='1'){var cb=document.getElementById('rs_'+p[0]+'_'+g),btn=document.getElementById('lock_'+p[0]+'_'+g);if(cb)cb.disabled=true;if(btn){btn.textContent='🔒';btn.classList.add('locked');}}});});}
+window.addEventListener('DOMContentLoaded',function(){var hash=window.location.hash.substring(1);if(hash&&document.getElementById(hash)){openTab(null,hash);document.querySelectorAll('.tab-btn').forEach(function(b){if(b.getAttribute('onclick')&&b.getAttribute('onclick').includes(hash))b.classList.add('active');});}else{openTab(null,'core-data');document.querySelectorAll('.tab-btn').forEach(function(b){if(b.getAttribute('onclick')&&b.getAttribute('onclick').includes('core-data'))b.classList.add('active');});}openSub(null,'sub-gantt');restoreQG();restoreFields();var saved=localStorage.getItem('logo_'+PID);if(saved){var img=document.getElementById('logo-img'),txt=document.getElementById('logo-txt');img.src=saved;img.style.display='block';txt.style.display='none';}});
+</script>
+</body>
+</html>
