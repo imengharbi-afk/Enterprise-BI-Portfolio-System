@@ -8,12 +8,12 @@ SMTP_PORT = 587
 SMTP_USER = "leeonii2026@gmail.com"
 SMTP_PASS = "nszdwuoszsnfpfgr"
 def db():
-    return oracledb.connect(user="system", password="oracle123", dsn="127.0.0.1:1521/FREE")
+    return oracledb.connect(user="system", password="oracle2026", dsn="127.0.0.1:1521/XEPDB1")
 @app.route('/')
 def index():
     conn = db()
     cur = conn.cursor()
-    cur.execute("SELECT id_portfolio, name_portfolio, manager_name, status FROM sys.Table_Portfolio ORDER BY id_portfolio DESC")
+    cur.execute("SELECT id_portfolio, name_portfolio, manager_name, status FROM system.Table_Portfolio ORDER BY id_portfolio DESC")
     rows = cur.fetchall()
     cur.close()
     conn.close()
@@ -22,7 +22,7 @@ def index():
 def new_portfolio_page():
     conn = db()
     cur = conn.cursor()
-    cur.execute("SELECT id_project, name_project, budget, kpi_financial FROM sys.Table_Project")
+    cur.execute("SELECT id_project, name_project, budget, kpi_financial FROM system.Table_Project")
     rows = cur.fetchall()
     cur.close()
     conn.close()
@@ -35,11 +35,11 @@ def add_portfolio():
     selected = request.form.getlist('selected_projects')
     conn = db()
     cur = conn.cursor()
-    cur.execute("SELECT NVL(MAX(id_portfolio), 0) + 1 FROM sys.Table_Portfolio")
+    cur.execute("SELECT NVL(MAX(id_portfolio), 0) + 1 FROM system.Table_Portfolio")
     new_id = cur.fetchone()[0]
-    cur.execute("INSERT INTO sys.Table_Portfolio (id_portfolio, name_portfolio, manager_name, status) VALUES (:1,:2,:3,:4)", (new_id, name, manager, status))
+    cur.execute("INSERT INTO system.Table_Portfolio (id_portfolio, name_portfolio, manager_name, status) VALUES (:1,:2,:3,:4)", (new_id, name, manager, status))
     for pid_proj in selected:
-        cur.execute("INSERT INTO sys.Table_Project_Portfolio (id_project, id_portfolio) VALUES (:1,:2)", (pid_proj, new_id))  
+        cur.execute("INSERT INTO system.Table_Project_Portfolio (id_project, id_portfolio) VALUES (:1,:2)", (pid_proj, new_id))  
     conn.commit()
     cur.close()
     conn.close()
@@ -48,7 +48,7 @@ def add_portfolio():
 def portfolio_detail(pid):
     conn = db()
     cur = conn.cursor()
-    cur.execute("SELECT id_portfolio, name_portfolio, manager_name, status FROM sys.Table_Portfolio WHERE id_portfolio=:1", (pid,))
+    cur.execute("SELECT id_portfolio, name_portfolio, manager_name, status FROM system.Table_Portfolio WHERE id_portfolio=:1", (pid,))
     portfolio = cur.fetchone()
     if not portfolio:
         cur.close()
@@ -57,20 +57,20 @@ def portfolio_detail(pid):
     cur.execute("""
         SELECT p.id_project, p.name_project, p.budget, p.kpi_financial, p.customer, p.project_manager,
                p.start_date, p.end_date, p.phase, p.locations, p.plant_codes, p.project_status
-        FROM sys.Table_Project p
-        JOIN sys.Table_Project_Portfolio pp ON pp.id_project = p.id_project
+        FROM system.Table_Project p
+        JOIN system.Table_Project_Portfolio pp ON pp.id_project = p.id_project
         WHERE pp.id_portfolio = :1
     """, (pid,))
     projects = cur.fetchall()
     cur.execute("""
         SELECT p.id_project, p.name_project, p.budget, p.kpi_financial
-        FROM sys.Table_Project p
+        FROM system.Table_Project p
         WHERE p.id_project NOT IN (
-            SELECT id_project FROM sys.Table_Project_Portfolio WHERE id_portfolio = :1
+            SELECT id_project FROM system.Table_Project_Portfolio WHERE id_portfolio = :1
         )
     """, (pid,))
     available = cur.fetchall()
-    cur.execute("SELECT gate_name, requested_date, completed_on, completed_percent, follow_up_date, released_on, released_by, is_released FROM sys.Table_Quality_Gates WHERE id_portfolio=:1", (pid,))
+    cur.execute("SELECT gate_name, requested_date, completed_on, completed_percent, follow_up_date, released_on, released_by, is_released FROM system.Table_Quality_Gates WHERE id_portfolio=:1", (pid,))
     gates = cur.fetchall()  
     cur.close()
     conn.close()
@@ -81,7 +81,7 @@ def update_portfolio(pid):
     manager = request.form.get('portfolio_manager') or ''
     conn = db()
     cur = conn.cursor()
-    cur.execute("UPDATE sys.Table_Portfolio SET name_portfolio=:1, manager_name=:2 WHERE id_portfolio=:3", (name, manager, pid))
+    cur.execute("UPDATE system.Table_Portfolio SET name_portfolio=:1, manager_name=:2 WHERE id_portfolio=:3", (name, manager, pid))
     conn.commit()
     cur.close()
     conn.close()
@@ -90,9 +90,9 @@ def update_portfolio(pid):
 def delete_portfolio(pid):
     conn = db()
     cur = conn.cursor()
-    cur.execute("DELETE FROM sys.Table_Quality_Gates WHERE id_portfolio=:1", (pid,))
-    cur.execute("DELETE FROM sys.Table_Project_Portfolio WHERE id_portfolio=:1", (pid,))
-    cur.execute("DELETE FROM sys.Table_Portfolio WHERE id_portfolio=:1", (pid,))
+    cur.execute("DELETE FROM system.Table_Quality_Gates WHERE id_portfolio=:1", (pid,))
+    cur.execute("DELETE FROM system.Table_Project_Portfolio WHERE id_portfolio=:1", (pid,))
+    cur.execute("DELETE FROM system.Table_Portfolio WHERE id_portfolio=:1", (pid,))
     conn.commit()
     cur.close()
     conn.close()
@@ -104,9 +104,9 @@ def assign_projects(pid):
     cur = conn.cursor()
     
     for id_project in selected:
-        cur.execute("SELECT COUNT(*) FROM sys.Table_Project_Portfolio WHERE id_project=:1 AND id_portfolio=:2", (id_project, pid))
+        cur.execute("SELECT COUNT(*) FROM system.Table_Project_Portfolio WHERE id_project=:1 AND id_portfolio=:2", (id_project, pid))
         if cur.fetchone()[0] == 0:
-            cur.execute("INSERT INTO sys.Table_Project_Portfolio (id_project, id_portfolio) VALUES (:1,:2)", (id_project, pid))    
+            cur.execute("INSERT INTO system.Table_Project_Portfolio (id_project, id_portfolio) VALUES (:1,:2)", (id_project, pid))    
     conn.commit()
     cur.close()
     conn.close()
@@ -116,7 +116,7 @@ def remove_project(pid):
     data = request.get_json()
     conn = db()
     cur = conn.cursor()
-    cur.execute("DELETE FROM sys.Table_Project_Portfolio WHERE id_project=:1 AND id_portfolio=:2", (data.get('id_project'), pid))
+    cur.execute("DELETE FROM system.Table_Project_Portfolio WHERE id_project=:1 AND id_portfolio=:2", (data.get('id_project'), pid))
     conn.commit()
     cur.close()
     conn.close()
@@ -129,10 +129,10 @@ def add_project_dynamic(pid):
     if name:
         conn = db()
         cur = conn.cursor()
-        cur.execute("SELECT NVL(MAX(id_project), 0) + 1 FROM sys.Table_Project")
+        cur.execute("SELECT NVL(MAX(id_project), 0) + 1 FROM system.Table_Project")
         next_id = cur.fetchone()[0]
-        cur.execute("INSERT INTO sys.Table_Project (id_project, name_project, budget, kpi_financial) VALUES (:1,:2,:3,1)", (next_id, name, budget))
-        cur.execute("INSERT INTO sys.Table_Project_Portfolio (id_project, id_portfolio) VALUES (:1,:2)", (next_id, pid))
+        cur.execute("INSERT INTO system.Table_Project (id_project, name_project, budget, kpi_financial) VALUES (:1,:2,:3,1)", (next_id, name, budget))
+        cur.execute("INSERT INTO system.Table_Project_Portfolio (id_project, id_portfolio) VALUES (:1,:2)", (next_id, pid))
         conn.commit()
         cur.close()
         conn.close()
@@ -149,13 +149,13 @@ def save_gate(pid):
     
     conn = db()
     cur = conn.cursor()
-    cur.execute("SELECT COUNT(*) FROM sys.Table_Quality_Gates WHERE id_portfolio=:1 AND gate_name=:2", (pid, gate_name))
+    cur.execute("SELECT COUNT(*) FROM system.Table_Quality_Gates WHERE id_portfolio=:1 AND gate_name=:2", (pid, gate_name))
     
     if cur.fetchone()[0]:
-        cur.execute("UPDATE sys.Table_Quality_Gates SET completed_on=:1, completed_percent=:2, is_released=:3, released_by=:4 WHERE id_portfolio=:5 AND gate_name=:6",
+        cur.execute("UPDATE system.Table_Quality_Gates SET completed_on=:1, completed_percent=:2, is_released=:3, released_by=:4 WHERE id_portfolio=:5 AND gate_name=:6",
                     (completed_on, completed_percent, is_released, released_by, pid, gate_name))
     else:
-        cur.execute("INSERT INTO sys.Table_Quality_Gates (gate_name, requested_date, completed_on, completed_percent, released_by, is_released, id_portfolio) VALUES (:1,:2,:3,:4,:5,:6,:7)",
+        cur.execute("INSERT INTO system.Table_Quality_Gates (gate_name, requested_date, completed_on, completed_percent, released_by, is_released, id_portfolio) VALUES (:1,:2,:3,:4,:5,:6,:7)",
                     (gate_name, d.get('requested_date', ''), completed_on, completed_percent, released_by, is_released, pid))
                     
     conn.commit()
@@ -166,18 +166,18 @@ def save_gate(pid):
 def export_powerbi(pid):
     conn = db()
     cur = conn.cursor()
-    cur.execute("SELECT id_portfolio, name_portfolio, manager_name, status FROM sys.Table_Portfolio WHERE id_portfolio=:1", (pid,))
+    cur.execute("SELECT id_portfolio, name_portfolio, manager_name, status FROM system.Table_Portfolio WHERE id_portfolio=:1", (pid,))
     portfolio = cur.fetchone()
     
     cur.execute("""
         SELECT p.id_project, p.name_project, p.budget, p.kpi_financial, p.customer, p.project_manager,
                p.start_date, p.end_date, p.phase, p.locations, p.plant_codes, p.project_status
-        FROM sys.Table_Project p
-        JOIN sys.Table_Project_Portfolio pp ON pp.id_project = p.id_project
+        FROM system.Table_Project p
+        JOIN system.Table_Project_Portfolio pp ON pp.id_project = p.id_project
         WHERE pp.id_portfolio = :1
     """, (pid,))
     projects = cur.fetchall()
-    cur.execute("SELECT gate_name, requested_date, completed_on, completed_percent, released_by, is_released FROM sys.Table_Quality_Gates WHERE id_portfolio=:1", (pid,))
+    cur.execute("SELECT gate_name, requested_date, completed_on, completed_percent, released_by, is_released FROM system.Table_Quality_Gates WHERE id_portfolio=:1", (pid,))
     gates = cur.fetchall()
     cur.close()
     conn.close()
